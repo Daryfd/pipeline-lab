@@ -7,3 +7,4 @@ services:
     ports:
       - "8080:8000"
     restart: unless-stopped
+    platform: linux/amd64
