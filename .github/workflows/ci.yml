@@ -43,11 +43,11 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          if [[ "$REF_TYPE" == "tag" ]]; the
+          if [[ "$REF_TYPE" == "tag" ]]; then
             echo "value=${REF_NAME#v}" >> "$GITHUB_OUTPUT"
-        else
+          else
             echo "value=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-        fi
+          fi
 
       - name: Docker meta
         id: meta
