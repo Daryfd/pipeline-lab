@@ -1,3 +1,5 @@
+def health():
+    return jsonify(status="error"), 500
 import os
 
 from flask import Flask, jsonify
