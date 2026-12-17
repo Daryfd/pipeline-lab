@@ -1,8 +1,11 @@
+
 name: ci
 
 on:
   push:
     branches: [main]
+    tags:
+      - 'v*'
 
 permissions:
   contents: read
@@ -34,23 +37,42 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
+      - name: Set app version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/daryfd/pipeline-lab
+          tags: |
+            type=sha,format=long,prefix=sha-
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
       - name: Build image
         uses: docker/build-push-action@v7
         with:
           context: app
           load: true
           build-args: |
-            APP_VERSION=${{ github.sha }}
-          tags: |
-            ghcr.io/daryfd/pipeline-lab:${{ github.sha }}
-            ghcr.io/daryfd/pipeline-lab:latest
+            APP_VERSION=${{ steps.version.outputs.value }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ghcr.io/daryfd/pipeline-lab:${{ github.sha }}
+          image-ref: ghcr.io/daryfd/pipeline-lab:sha-${{ github.sha }}
           severity: CRITICAL
           exit-code: "1"
 
@@ -62,6 +84,9 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push image
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
-          docker push ghcr.io/daryfd/pipeline-lab:${{ github.sha }}
-          docker push ghcr.io/daryfd/pipeline-lab:latest
+          while IFS= read -r tag; do
+            [ -n "$tag" ] && docker push "$tag"
+          done <<< "$IMAGE_TAGS"
